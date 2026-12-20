@@ -370,11 +370,19 @@ const data = await res.json();
 - Supported methods: GET, POST, PUT, PATCH
 - Secret `{{key}}` placeholders are resolved server-side — never exposed to the client
 
+For a service that signs in with HTTP Basic, let the proxy build the header from saved keys:
+
+```typescript
+secretInjections: {
+  basic: { username: 'admin', password: '{{device_password}}' },
+}
+```
+
 ## Auth Adapters
 
 For APIs that need more than a static key — a full OAuth2 flow, or a proprietary SSO login — declare a manifest `auth` adapter and the host runs the entire flow: authorization, token exchange, refresh, and injecting the token into your `pluginFetch` requests. Your plugin code never sees the token and never talks to the auth provider directly.
 
-Two adapter shapes:
+Three adapter shapes:
 
 ```jsonc
 // Declarative OAuth2 (authorization_code, device_code, or client_credentials)
@@ -391,6 +399,27 @@ Two adapter shapes:
 },
 "permissions": ["network", "oauth"]
 ```
+
+```jsonc
+// Username and password sign-in from saved keys. The host signs in, keeps
+// the token and signs in again when it runs out. No client id or scopes needed.
+"secrets": [
+  { "key": "username", "label": "Email", "required": true },
+  { "key": "password", "label": "Password", "required": true }
+],
+"auth": {
+  "type": "oauth2",
+  "flow": "password",
+  "tokenUrl": "https://api.example.com/oauth/token",
+  "scopes": [],
+  "tokenPlacement": "header",
+  "tokenTargetDomains": ["api.example.com"],
+  "secrets": { "username": "username", "password": "password" }
+},
+"permissions": ["network", "secrets", "oauth"]
+```
+
+The password flow is the OAuth2 password grant by default. For a login address that is not OAuth2, add `"tokenRequestFormat": "json"` (and `"passwordFields"` when the fields are not named `username` and `password`), and say where the token is with `tokenResponseTransform`. When the service wants the token somewhere other than `Authorization: Bearer`, set `tokenHeaderName` and `tokenPrefix` (`""` sends the token alone). `tokenUrl` is a fixed address, so this fits cloud services, not ones a household runs at its own address. The full field list is in the [plugin development docs](https://homescreens.dev/docs/plugin-development#username-and-password-sign-in).
 
 ```jsonc
 // Named proprietary adapter — no URLs or scopes, the host implements the flow

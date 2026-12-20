@@ -45,8 +45,14 @@ interface PluginFetchOptions {
   secretInjections?: {
     header?: Record<string, string>;
     query?: Record<string, string>;
+    /** HTTP Basic sign-in: the proxy sends `Authorization: Basic` with the
+     *  pair base64-encoded. Both values take `{{key}}` placeholders. */
+    basic?: { username: string; password: string };
   };
   cacheTtlMs?: number;
+  /** Leave the auth adapter's token off this request, for a public endpoint
+   *  on a token domain that would reject it. */
+  skipAuth?: boolean;
 }
 
 /** Health status for reportProviderHealth. `since` is the epoch ms of the
